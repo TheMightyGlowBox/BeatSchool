@@ -23,7 +23,7 @@ const prog = id => Store.mergeProgress({}, Store.get('progress/' + id));
 const lookOf = id => prog(id).wear.look || prof(id).look || 'face';
 const colorOf = id => prof(id).color;
 /* Light and dark looks */
-function setLook(m) { document.documentElement.dataset.look = m; LS.set('bs-clay', m); const t = $('meta[name=theme-color]'); if (t) t.content = m === 'light' ? '#7A98E8' : '#25245E'; const b = $('#look'); if (b) { b.innerHTML = m === 'light' ? I.moon : I.sun; b.setAttribute('aria-label', m === 'light' ? 'Switch to dark' : 'Switch to light'); } }
+function setLook(m) { document.documentElement.dataset.look = m; LS.set('bs-look', m); const t = $('meta[name=theme-color]'); if (t) t.content = m === 'light' ? '#ECE3D7' : '#16152A'; const b = $('#look'); if (b) { b.innerHTML = m === 'light' ? I.moon : I.sun; b.setAttribute('aria-label', m === 'light' ? 'Switch to dark' : 'Switch to light'); } }
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 const bonesOf = p => sum(p.bones) - sum(p.owned);
 /* One missed day a week is forgiven, so a busy day doesn't end a streak */
@@ -79,7 +79,7 @@ const COMBO = ['kick', 'snare', 'hat', 'ohat', 'rim', 'clap', 'shaker', 'C4', 'E
 const padOrder = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
 const hitPad = i => i < 7 ? AE.hit(COMBO[i]) : AE.hit('lead', COMBO[i]);
 function comboPad(title, sub, done) {
-  const c = sheet(`<h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="dots">${'<i></i>'.repeat(4)}</div><div class="combo slab">${padOrder.map(i => `<button class="pad" data-c="${i}" aria-label="Pad ${i + 1}"><span class="n">${i + 1}</span></button>`).join('')}</div><p class="small" id="combo-msg"></p>`);
+  const c = sheet(`<h2>${esc(title)}</h2><p>${esc(sub)}</p><div class="dots">${'<i></i>'.repeat(4)}</div><div class="combo">${padOrder.map(i => `<button class="pad" data-c="${i}" aria-label="Pad ${i + 1}"><span class="n">${i + 1}</span></button>`).join('')}</div><p class="small" id="combo-msg"></p>`);
   let seq = [], busy = false;
   c.addEventListener('pointerdown', async e => {
     const b = e.target.closest('[data-c]'); if (!b || busy) return;
@@ -158,7 +158,6 @@ function go(t) {
   if (typeof leaveStudio === 'function') leaveStudio(); AE.stop(); AE.stopSamples(); tab = t; LS.set('bs-tab', t); scrollTo(0, 0);
   $$('[data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   ({ learn: viewLearn, lab: viewLab, crate: viewCrate, crew: viewCrew })[t]();
-  const n = t === 'learn' && $('.stop.now'); if (n && n.getBoundingClientRect().top > innerHeight * .75) scrollTo(0, n.getBoundingClientRect().top - innerHeight * .4);
 }
 Store.on(() => {
   $$('[data-notes]').forEach(n => { n.innerHTML = notesList(n.dataset.notes); });
@@ -172,24 +171,18 @@ const isOpen = (l, p, free) => { if (!l.steps) return false; const i = LESSONS.i
 function viewLearn() {
   const p = prog(me), pr = prof(me), today = p.days[day()] || 0, next = LESSONS.find(l => l.steps && !p.done[l.id]), s = streak(p.days);
   const mission = LESSONS.find(l => p.done[l.id] && !p.done[l.id + '-real']);
-  const sway = [0, .8, .45, -.55, -.9, -.2], at = k => sway[k % 6];
-  const PROPS = [['record1', 118], ['cactus1', 104], ['speaker1', 112], ['note1', 92], ['record2', 124], ['cactus2', 126], ['speaker2', 118], ['record3', 120], ['blob', 74], ['note2', 100]];
-  $('#view').innerHTML = `<section class="band" style="padding-bottom:0"><div class="in top"><div class="txt"><h1>${next ? (p.done.l1 ? `Next up: ${esc(next.name)}` : `Let's make some noise, ${esc(pr.name)}`) : 'You finished every lesson so far'}</h1>
-    <p>${next ? esc(next.about) + '. About 5 minutes, then a mission on your MPC.' : 'Go make beats in the Pad lab, and ask for the next lesson below.'}</p>
-    <div class="row">${next ? `<button class="btn mini" data-go="${next.id}">Start lesson</button>` : '<button class="btn mini" data-lab>Open the Pad lab</button>'}${mission ? `<button class="btn mini dim" data-open="${mission.id}">MPC mission waiting</button>` : ''}</div></div>
-    <div class="stack"><div class="stats"><span title="Streak">${I.fire}${s} day${s === 1 ? '' : 's'}</span><span title="XP">${I.star}${sum(p.days)}</span><span title="Bones">${I.bone}${bonesOf(p)}</span></div>
-    <div class="goal"><div class="row small" style="justify-content:space-between"><span>Today's goal</span><span>${Math.min(today, GOAL)} of ${GOAL} XP</span></div><div class="bar"><i style="width:${Math.min(100, today / GOAL * 100)}%"></i></div></div></div></div></section><div class="trail">` +
-    UNITS.map((u, ui) => {
-      const got = u.lessons.filter(l => p.done[l.id]).length, here = u.lessons.indexOf(next);
-      /* Clay scenery down both sides, skipping the spot where the dog is standing */
-      const side = here >= 0 ? (at(LESSONS.indexOf(next)) > 0 ? 0 : 1) : -1;
-      const props = [0, 1, 2, 3].map(k => { const [n, w] = PROPS[(ui * 4 + k * 3 + (k > 1 ? 1 : 0)) % PROPS.length], right = k % 2, y = 4 + k * 24; if (right === side && Math.abs(y / 100 * u.lessons.length - here - .5) < 1.5) return ''; return `<img class="prop ${k > 1 ? 'x2' : ''}" src="art/clay/${n}.webp" alt="" loading="lazy" style="--w:${w}px;top:${y}%;${right ? 'right' : 'left'}:${[2, 1, 6, 5][k]}%">`; }).join('');
-      return `<section class="unit"><div class="uhead"><div class="uart ${/^s-/.test(UNIT_ART[u.id]) ? 'full' : ''}">${pic(UNIT_ART[u.id])}</div><div class="info"><span class="small">Unit ${ui + 1}. ${esc(u.goal)}</span><h2>${esc(u.name)}</h2><div class="prg"><div class="bar"><i style="width:${got / u.lessons.length * 100}%"></i></div>${got} of ${u.lessons.length}</div></div><details><summary>Listen like a producer</summary><p class="dig"><b>${esc(u.who)}.</b> ${esc(u.dig)}</p></details></div>
-      <div class="way">${props}${u.lessons.map(l => {
-        const k = LESSONS.indexOf(l), d = p.done[l.id], x = at(k), cls = !l.steps ? 'plan' : d ? 'done' : l === next ? 'next' : isOpen(l, p, pr.free) ? 'open' : 'lock';
-        return `<div class="stop ${cls} ${l === next ? 'now' : ''}" style="--x:${x};--hs:${x > 0 ? -1 : 1}">${l === next ? `<div class="pop"><div><b>${esc(l.name)}</b><span class="small">Lesson ${k + 1}, 5 min</span></div><button class="btn mini" data-go="${l.id}">Start</button></div><div class="host">${onStage(today >= GOAL ? 'disco' : p.done.l1 ? POSE[l.id] : 'dougie')}</div>` : `<span class="tn ${x > 0 ? 'l' : ''}" aria-hidden="true">${esc(l.name)}</span>`}
-        <button class="tp ${cls}" data-open="${l.id}" aria-label="Lesson ${k + 1}: ${esc(l.name)}${d ? `, done, ${d} of 3 stars` : cls === 'lock' ? ', locked' : cls === 'plan' ? ', coming later' : ''}"><span class="n">${k + 1}</span><span class="st">${d ? I.star.repeat(d) : cls === 'lock' ? I.lock : ''}</span></button></div>`;
-      }).join('')}</div></section>`; }).join('') + '</div>';
+  $('#view').innerHTML = `<section class="band hero"><div class="in"><div class="txt">
+    <div class="stats"><span title="Streak">${I.fire}${s} day${s === 1 ? '' : 's'}</span><span title="XP">${I.star}${sum(p.days)} XP</span><span title="Bones">${I.bone}${bonesOf(p)} bones</span></div>
+    <h1>${next ? (p.done.l1 ? `Next up: ${esc(next.name)}` : `Let's make some noise, ${esc(pr.name)}`) : 'You finished every lesson so far'}</h1>
+    <p class="lead">${next ? esc(next.about) + '. About 5 minutes, then a mission on your MPC.' : 'Go make beats in the Pad lab, and ask for the next lesson below.'}</p>
+    <div class="row">${next ? `<button class="btn" data-go="${next.id}">Start lesson</button>` : '<button class="btn" data-lab>Open the Pad lab</button>'}${mission ? `<button class="btn dim" data-open="${mission.id}">MPC mission waiting</button>` : ''}</div>
+    <div class="goal"><div class="row small" style="justify-content:space-between"><span>Today's goal</span><span>${Math.min(today, GOAL)} of ${GOAL} XP</span></div><div class="bar"><i style="width:${Math.min(100, today / GOAL * 100)}%"></i></div></div></div>
+    <div class="dog">${today >= GOAL ? pup('thumbs', true) : pup(next && p.done.l1 ? POSE[next.id] : 'drums')}</div></div></section>` +
+    UNITS.map((u, i) => `<section class="band unit"><div class="in tile stacked"><div class="uart ${/^s-/.test(UNIT_ART[u.id]) ? 'full' : ''}">${pic(UNIT_ART[u.id])}</div><div class="info"><h2>${esc(u.name)}</h2><p>${esc(u.goal)}</p><p class="dig"><b>Listen like a producer: ${esc(u.who)}.</b> ${esc(u.dig)}</p></div>
+      <div class="pads four">${u.lessons.map(l => {
+        const d = p.done[l.id], cls = !l.steps ? 'plan' : d ? 'done' : l === next ? 'next' : isOpen(l, p, pr.free) ? '' : 'lock';
+        return `<button class="pad ${cls}" data-open="${l.id}"><span class="n">${LESSONS.indexOf(l) + 1}<span>${d ? I.star.repeat(d) : cls === 'lock' ? I.lock : ''}</span></span><span>${esc(l.name)}</span></button>`;
+      }).join('')}</div></div></section>`).join('');
   $('#view').onclick = e => { const g = e.target.closest('[data-go]'), o = e.target.closest('[data-open]'); if (e.target.closest('[data-lab]')) go('lab'); if (g) startLesson(g.dataset.go); if (o) openLesson(o.dataset.open); };
   refresh = viewLearn;
 }
@@ -255,7 +248,7 @@ async function saveFile(filename, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000);
 }
 async function boot() {
-  setLook(LS.get('bs-clay') || 'light');
+  setLook(LS.get('bs-look') || 'dark');
   await Store.boot(); renderLogin(); Store.connect();
   tab = LS.get('bs-tab') || 'learn';
   const start = d => { if (d && d.drafts) Object.assign(drafts, d.drafts); const who = LS.get('bs-me'); if (crew().some(c => c.id === who)) { me = who; shell(tab); if (d && d.lesson) startLesson(d.lesson, d.step); } };

@@ -6,9 +6,6 @@ const pic = (name, cls = '', alt = '') => `<img class="${cls}" src="art/${name}.
 const MOVES = { break: 1, dougie: 1, disco: 1, thumbs: 1, notyet: 1 };
 const pup = (name, moving) => pic((moving && MOVES[name] && !calm ? 'a-' : '') + name, 'ev', 'The studio dog');
 
-/* The dog on a clay stage. Dancers stand on it; chest-up pictures pop up from behind it. */
-const onStage = name => `<img class="floor" src="art/clay/stand.webp" alt="">${pup(name, true).replace('class="ev"', `class="ev${DANCES.includes(name) ? '' : ' bust'}"`)}`;
-
 /* Looks: the picture in your round window. Bones unlock them. */
 const LOOKS = [
   { id: 'face', name: 'Classic', cost: 0 }, { id: 'tilt', name: 'Huh?', cost: 0 },
@@ -30,8 +27,8 @@ const DANCES = ['break', 'dougie', 'disco'];
 
 const line = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const I = {
-  fire: '<svg viewBox="0 0 24 24"><path d="M13 1c1 5 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 0-6 3-9z" fill="#E8641B"/><path d="M12 12c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill="#FFD166"/></svg>',
-  star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.400 4.800L18.300 22 12 18l-6.300 4 1.700-7.600L2 9.600 9 9z" fill="var(--star,#F0A81C)"/></svg>',
+  fire: '<svg viewBox="0 0 24 24"><path d="M13 1c1 5 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 0-6 3-9z" fill="#F8994F"/><path d="M12 12c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill="#FFE0A8"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.400 4.800L18.300 22 12 18l-6.300 4 1.700-7.600L2 9.600 9 9z" fill="var(--star,#F2AE45)"/></svg>',
   bone: '<svg viewBox="0 0 24 24"><path d="M7 4a3 3 0 0 0-3 4 3 3 0 1 0 3 4l8 4a3 3 0 1 0 5 2 3 3 0 1 0-2-5L10 9a3 3 0 0 0-3-5z" fill="#FFF7EA" stroke="#B59A7E" stroke-width="1.500"/></svg>',
   lock: line('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   play: '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
