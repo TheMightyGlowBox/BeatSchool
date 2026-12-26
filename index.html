@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" data-look="dark">
+<head>
+<meta charset="utf-8">
+<title>Beat School</title>
+<meta name="claude:search" content="A music-making course for a young producer learning an MPC sampler, played like a language app: short interactive lessons, streaks, XP and a dog mascot with looks to unlock. People tap rhythms on pads, build beats on a step grid, record and trim their own samples, and leave notes for each other. Deep indigo with soft clay tiles, an orange glow and a cartoon dog. Also known as a beat-making course, drum machine tutor or Duolingo for beats.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Beat School">
+<meta name="theme-color" content="#16152A">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app">
+  <section class="login">
+    <div class="login-art"><img src="art/s-dance.webp" alt="A cartoon dog breakdancing while a crowd of dogs cheers"></div>
+    <div class="login-box">
+      <h1>Beat School</h1>
+      <p id="login-lead">The studio dog is at the desk and the pads are warm.</p>
+      <div id="who" class="who"></div>
+      <p class="small" id="login-note">Loading the studio…</p>
+    </div>
+  </section>
+</main>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="js/engine.js"></script>
+<script src="js/store.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/art.js"></script>
+<script src="js/app.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/player.js"></script>
+<script>boot();
+if (!window.claude && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
