@@ -9,6 +9,7 @@ const Store = (() => {
   const tell = () => subs.forEach(f => f());
 
   const openIDB = () => new Promise(y => {
+    setTimeout(() => y(null), 4000);   // some browsers never answer; don't leave people on the loading screen
     try {
       const r = indexedDB.open('beat-school', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('docs');

@@ -16,10 +16,14 @@ Open the site in **Safari**, tap Share, then **Add to Home Screen**. Always open
 
 Put these files on any `https` web host, or turn on GitHub Pages for `main` and `/ (root)`. To try it locally, run `python3 -m http.server 8080` and open http://localhost:8080.
 
+## The clay look
+
+The pads, records, speakers, cacti and sampler are rendered pictures in `art/clay/`, laid out by `css/app.css`. The practice sampler is our own simplified design that uses the real button names. It isn't a copy of the MPC Sample's layout.
+
 ## Adding lessons
 
 The curriculum is in `js/lessons.js`: 10 units, 38 lessons. A lesson without `steps` shows as planned. Step kinds are `say`, `find`, `quiz`, `ear`, `tap`, `build`, `order` and `real`, one function each in `js/player.js`. Patterns are 16 characters per bar: `x` hit, `o` quiet hit, `.` rest. Keep existing ids, or saved progress is lost.
 
 ## Credits
 
-Made with help from AI: the code was written with Claude, and the dog art is AI-generated. All drum and synth sounds are generated in the browser. Akai and MPC are trademarks of their owner; this project isn't affiliated with or endorsed by them.
+Made with help from AI: the code was written with Claude, and the dog art is AI-generated. The typeface is Fredoka, under the SIL Open Font License (see `fonts/OFL.txt`). All drum and synth sounds are generated in the browser. Akai and MPC are trademarks of their owner; this project isn't affiliated with or endorsed by them.

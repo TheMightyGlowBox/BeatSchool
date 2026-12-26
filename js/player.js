@@ -19,22 +19,24 @@ function good(msg) { AE.stop(); AE.chime(true); foot(msg, 'good'); cta('Continue
 function bad(msg) { L.wrong++; AE.chime(false); foot(msg, 'bad'); }
 function showStep() {
   const s = L.l.steps[L.i], st = $('.stage', L.el); $('.bar i', L.el).style.width = (L.i / L.l.steps.length * 100) + '%';
-  foot(''); st.scrollTop = 0; st.innerHTML = '<div class="step"></div>'; STEP[s.t](s, st.firstChild);
+  foot(''); st.scrollTop = 0; st.innerHTML = `<div class="step"><div${s.t === 'say' ? '' : ' class="panel"'}></div></div>`; STEP[s.t](s, st.firstChild.firstChild);
 }
 const head = (h, p) => `<div class="stack" style="gap:8px"><h2>${inl(h)}</h2>${p ? `<div class="lead">${md(p)}</div>` : ''}</div>`;
 const eq = n => `<div class="eq">${Array.from({ length: n || 16 }, (_, i) => `<i style="--h:${i % 4 ? 14 : 30}%"></i>`).join('')}</div>`;
 const eqStep = el => ({ step: s => $$('.eq i', el).forEach((x, i) => x.classList.toggle('on', i === s % 16)), stop: () => $$('.eq i', el).forEach(x => x.classList.remove('on')) });
 
-/* A simplified MPC Sample: real button names, grouped by job (not a copy of the layout) */
+/* A clay sampler of our own: real MPC Sample button names, grouped by job (not a copy of the layout) */
 const KEYS = [['Choose what the pads do', [['SAMPLE', 'INPUT CONFIG'], ['SEQ', 'STEP EDIT'], ['SAMPLE SELECT', 'SAVE SAMPLE'], ['PAD FX', 'FLEX BEAT'], ['KNOB FX', 'FX SELECT'], ['PAD BANK', '']]],
   ['Change how pads play', [['CHOP', 'NOTE ON'], ['LOOP', 'REVERSE'], ['MUTE', 'UNMUTE ALL'], ['16 LEVELS', 'TYPE'], ['NOTE REPEAT', 'TRIPLET'], ['ERASE', 'COPY']]],
   ['Record and play', [['SAMPLE RECORD', 'RECALL', 'r'], ['SEQ RECORD', 'RECALL', 'r'], ['TAP TEMPO', 'METRO'], ['PLAY', 'CONTINUE', 'g'], ['STOP', ''], ['SHIFT', '', 'sh'], ['-', 'UNDO'], ['+', 'REDO']]]];
 const PADS2 = ['FULL LEVEL', 'HALF SEQ', 'DOUBLE SEQ', 'COUNT-IN', 'COMPRESSOR', 'HALF SPEED', 'DOUBLE SPEED', 'MIDI CONFIG', 'FADER', 'REC QUANTIZE', 'RESAMPLE', 'SONG', 'TRIM SAMPLE', 'TIME CORRECT', 'WARP', 'PROJECT'];
-const machine = () => `<div class="mpc"><div class="ks"><div class="lcd" id="lcd">Tap a button. Orange words are its SHIFT job.</div>${KEYS.map(([h, k]) => `<h4>${h}</h4>${k.map(b => `<button class="k ${b[2] || ''}" data-k="${b[0]}">${b[0]}${b[1] ? `<small>${b[1]}</small>` : ''}</button>`).join('')}`).join('')}</div><div class="mpads">${padOrder.map(i => `<button class="pd" data-k="PAD ${i + 1}">${i + 1}<small>${PADS2[i]}</small></button>`).join('')}</div></div>`;
+const machine = () => `<div class="mpc slab"><div class="dash"><div class="lcd" id="lcd">Tap a button. The pink words are its SHIFT job.</div><div class="knobs" aria-hidden="true">${'<img src="art/clay/m-knob.webp" alt="">'.repeat(3)}</div></div><div class="ks">${KEYS.map(([h, k]) => `<h4>${h}</h4>${k.map(b => `<button class="k ${b[2] || ''}" data-k="${b[0]}">${b[0]}${b[1] ? `<small>${b[1]}</small>` : ''}</button>`).join('')}`).join('')}</div><div class="mpads">${padOrder.map(i => `<button class="pd" data-k="PAD ${i + 1}">${i + 1}<small>${PADS2[i]}</small></button>`).join('')}</div></div>`;
 
+/* The dog on a little clay stage */
+const guide = n => `<div class="guide">${onStage(n)}</div>`;
 const STEP = {
   say(s, el) {
-    el.innerHTML = `<div class="talk">${pup(POSE[L.l.id] || 'face', true)}<div>${head(s.h, s.p)}${s.demo ? `<div style="width:100%;max-width:420px">${eq()}</div><button class="btn teal" id="demo">Hear it</button>` : ''}</div></div>`;
+    el.innerHTML = `<div class="talk">${guide(POSE[L.l.id] || 'face')}<div class="bub">${head(s.h, s.p)}${s.demo ? `<div style="width:100%;max-width:420px">${eq()}</div><button class="btn teal" id="demo">Hear it</button>` : ''}</div></div>`;
     if (s.demo) { const b = $('#demo', el), e = eqStep(el); b.onclick = () => AE.playing ? AE.stop() : (b.textContent = 'Stop', playDemo(s.demo, { step: e.step, stop: () => { e.stop(); b.textContent = 'Hear it again'; } })); }
     cta('Continue', nextStep);
   },
@@ -70,12 +72,12 @@ const STEP = {
   },
   tap(s, el) {
     const lanes = AE.parse(s.lanes), names = Object.keys(lanes), bed = s.bed ? AE.parse(s.bed) : {}, s16 = 60 / s.bpm / 4; let run = null, hits = [], passed = false, warm = 0;
-    el.innerHTML = head(s.h, s.p) + `<div class="scroll"><div class="grid lane">${names.map(n => `<div class="gr" data-t="${n}"><span>${NAMES[n]}</span>${lanes[n].map((v, i) => `<div class="c ${(i >> 2) % 2 ? '' : 'b'} ${cellCls(v)}" data-i="${i}"></div>`).join('')}</div>`).join('')}</div></div><div class="count" id="cnt"></div><div class="taps">${[...names].reverse().map(n => `<button class="pad" data-n="${n}"><span class="n"> </span><span>${NAMES[n]}</span></button>`).join('')}</div><div class="row" style="justify-content:center"><button class="btn teal" id="hear">Hear it first</button><button class="btn dim" id="skip">Skip for now</button></div>`;
+    el.innerHTML = head(s.h, s.p) + `<div class="scroll"><div class="grid lane">${names.map(n => `<div class="gr" data-t="${n}"><span>${NAMES[n]}</span>${lanes[n].map((v, i) => `<div class="c ${(i >> 2) % 2 ? '' : 'b'} ${cellCls(v)}" data-i="${i}"></div>`).join('')}</div>`).join('')}</div></div><div class="count" id="cnt"></div><div class="taps slab">${[...names].reverse().map(n => `<button class="pad" data-n="${n}"><span class="n"> </span><span>${NAMES[n]}</span></button>`).join('')}</div><div class="row" style="justify-content:center"><button class="btn teal" id="hear">Hear it first</button><button class="btn dim" id="skip">Skip for now</button></div>`;
     const cnt = $('#cnt', el), light = i => lightStep(el, i), idle = t => { if (!passed) cta(t, () => go(-16)); };
     AE.setKit('dusty');
     const press = b => {
       const n = b.dataset.n; AE.hit(n); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 90);
-      if (run) hits.push([n, AE.ctx.currentTime - .01]); else if (!passed && ++warm === 3) foot('Good warm-up! Press the orange button when you want it to count.');
+      if (run) hits.push([n, AE.ctx.currentTime - .01]); else if (!passed && ++warm === 3) foot('Good warm-up! Press the pink button when you want it to count.');
     };
     $('.taps', el).onpointerdown = e => { const b = e.target.closest('.pad'); if (b) { e.preventDefault(); press(b); } };
     el.tabIndex = -1; el.style.outline = 'none'; el.focus(); el.onkeydown = e => { if (e.repeat) return; const i = { f: 0, j: 1 }[e.key.toLowerCase()], b = $$('.taps .pad', el)[i]; if (b) { e.preventDefault(); press(b); } };
@@ -94,7 +96,7 @@ const STEP = {
     };
     const over = r => {
       light(-1); if (run !== r || !el.isConnected) return; run = null;
-      if (!r.lead && hits.length < 3) { cnt.textContent = ''; foot('Now you try. Press the orange button.'); return idle('I\'m ready'); }
+      if (!r.lead && hits.length < 3) { cnt.textContent = ''; foot('Now you try. Press the pink button.'); return idle('I\'m ready'); }
       const { ok, sc, all } = score(r); cnt.textContent = sc < .6 && ok / all >= .6 ? '' : `${ok} of ${all}`;
       if (sc >= .6) { passed = true; $('#skip', el).hidden = true; good(sc > .95 ? 'Locked in. That was seriously tight.' : 'Nice pocket. That\'s a groove.'); }
       else { bad(!hits.length ? 'I didn\'t catch any taps. Tap the big pad when the light hits a mark.' : ok / all >= .6 ? 'Lots of extra taps in there. Only play when the light hits a mark.' : ok < all / 2 ? 'Listen first, then count out loud: 1, 2, 3, 4.' : 'So close. Relax your shoulders and go again.'); idle('Try again'); }
@@ -133,7 +135,7 @@ const STEP = {
     cta('Check', check);
   },
   real(s, el) {
-    L.real = true; el.innerHTML = `<div class="talk">${pup('thumbs', true)}<div>${head(s.h, 'Time to put the iPad down and pick up the MPC. Tick things off as you go.')}</div></div>${missionHTML(s, L.l.id)}<h3>Write it down</h3>${notesBox('lesson-' + L.l.id, 'What worked? What sounded weird?')}`;
+    L.real = true; el.innerHTML = `<div class="talk">${guide('thumbs')}<div class="bub">${head(s.h, 'Time to put the iPad down and pick up the MPC. Tick things off as you go.')}</div></div>${missionHTML(s, L.l.id)}<h3>Write it down</h3>${notesBox('lesson-' + L.l.id, 'What worked? What sounded weird?')}`;
     wireMission(el, L.l.id, () => { L.mission = true; }); foot('No MPC nearby? Finish now and the mission waits on your home screen.'); cta('Finish lesson', nextStep);
   }
 };
@@ -146,7 +148,7 @@ async function finish() {
   leaveStudio(); const { l, wrong } = L, stars = wrong === 0 ? 3 : wrong <= 2 ? 2 : 1, first = !prog(me).done[l.id], xp = first ? 20 + (stars === 3 ? 10 : 0) : 10, before = streak(prog(me).days), hadToday = prog(me).days[day()];
   await save(me, p => { p.done[l.id] = Math.max(p.done[l.id] || 0, stars); }); await earn(xp, stars === 3 ? 8 : 5, l.id);
   const now = streak(prog(me).days), nx = LESSONS[LESSONS.indexOf(l) + 1], el = L.el;
-  $('.bar i', el).style.width = '100%'; $('.stage', el).innerHTML = `<div class="step"><div class="talk">${pup(stars > 1 ? DANCES[Math.random() * 3 | 0] : 'thumbs', true)}<div><h1>${stars === 3 ? 'Flawless.' : stars === 2 ? 'Nice work.' : 'You got there.'}</h1><div class="stats"><span>${I.star.repeat(stars)}</span><span>+${xp} XP</span>${first ? `<span>${I.bone}+${stars === 3 ? 8 : 5}</span>` : ''}</div><p class="lead">${!hadToday || now > before ? `${now} day streak. ` : ''}${nx && nx.steps ? `Next time: ${esc(nx.name)}.` : 'That\'s the last lesson built so far. Ask for the next one on the home screen.'}</p></div></div></div>`;
+  $('.bar i', el).style.width = '100%'; $('.stage', el).innerHTML = `<div class="step"><div class="talk">${guide(stars > 1 ? DANCES[Math.random() * 3 | 0] : 'thumbs')}<div class="bub"><h1>${stars === 3 ? 'Flawless.' : stars === 2 ? 'Nice work.' : 'You got there.'}</h1><div class="stats"><span>${I.star.repeat(stars)}</span><span>+${xp} XP</span>${first ? `<span>${I.bone}+${stars === 3 ? 8 : 5}</span>` : ''}</div><p class="lead">${!hadToday || now > before ? `${now} day streak. ` : ''}${nx && nx.steps ? `Next time: ${esc(nx.name)}.` : 'That\'s the last lesson built so far. Ask for the next one on the home screen.'}</p></div></div></div>`;
   foot(''); cta('Done', endLesson); AE.setKit('dusty'); AE.play(() => ({ bpm: 92, swing: 60, tracks: AE.parse({ ...BOOM, clap: '....x.......x.x.', lead: 'C4 . Eb4 . G4 . . C5 . . Bb4 . G4 . C5 .' }) }), null, { loops: 1 });
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) { const c = document.createElement('div'); c.className = 'confetti'; c.innerHTML = Array.from({ length: 50 }, () => `<i style="left:${Math.random() * 100}%;background:${['#F8994F', '#9ACD52', '#B094F2', '#6EA2F2'][Math.random() * 4 | 0]};animation-delay:${Math.random() * .7}s"></i>`).join(''); el.append(c); setTimeout(() => c.remove(), 3400); }
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) { const c = document.createElement('div'); c.className = 'confetti'; c.innerHTML = Array.from({ length: 50 }, () => `<i style="left:${Math.random() * 100}%;background:${['#FFC93C', '#FF7A59', '#EF5DA8', '#35C6B0'][Math.random() * 4 | 0]};animation-delay:${Math.random() * .7}s"></i>`).join(''); el.append(c); setTimeout(() => c.remove(), 3400); }
 }
