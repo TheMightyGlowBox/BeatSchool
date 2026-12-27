@@ -4,19 +4,19 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 function playDemo(d, el) { AE.setKit(d.kit || 'dusty'); const p = AE.DEMO(d); AE.play(() => p, el && el.step, { onStop: el && el.stop }); }
 function startLesson(id, at = 0) {
   const l = LESSONS.find(x => x.id === id); if (!l || !l.steps) return;
-  if (typeof leaveStudio === 'function') leaveStudio(); AE.stop(); L = { l, i: Math.min(at, l.steps.length - 1), wrong: 0 };
+  if (typeof leaveStudio === 'function') leaveStudio(); AE.stop(); L = { l, i: Math.min(at, l.steps.length - 1), wrong: 0 }; Reach.start(id);
   const el = document.createElement('div'); el.className = 'play'; $$('.play').forEach(x => x.remove());
   el.innerHTML = `<header><button id="quit" aria-label="Leave lesson">×</button><div class="bar"><i></i></div></header><div class="stage"></div><div class="foot"><div class="in"><div class="say" role="status"></div><button class="btn" id="cta">Continue</button></div></div>`;
   app.append(el); document.body.style.overflow = 'hidden'; L.el = el;
   $('#quit', el).onclick = () => { if (L.i < 1) return endLesson(); ask('Leave this lesson? You\'ll start it again next time.', 'Leave', endLesson); };
   showStep();
 }
-function endLesson() { leaveStudio(); AE.stop(); if (L) L.el.remove(); L = null; document.body.style.overflow = ''; go(tab); }
+function endLesson() { if (L) Reach.quit(L.i); leaveStudio(); AE.stop(); if (L) L.el.remove(); L = null; document.body.style.overflow = ''; go(tab); }
 const foot = (msg, cls = '') => { const f = $('.foot', L.el); f.className = 'foot ' + cls; $('.say', f).innerHTML = msg ? inl(msg) : ''; };
 function cta(text, fn, on = true) { const b = $('#cta', L.el); b.textContent = text; b.disabled = !on; b.hidden = !text; b.onclick = fn; return b; }
 const nextStep = () => { AE.stop(); L.i++; L.i < L.l.steps.length ? showStep() : finish(); };
 function good(msg) { AE.stop(); AE.chime(true); foot(msg, 'good'); cta('Continue', nextStep); }
-function bad(msg) { L.wrong++; AE.chime(false); foot(msg, 'bad'); }
+function bad(msg) { L.wrong++; Reach.miss(L.i); AE.chime(false); foot(msg, 'bad'); }
 function showStep() {
   const s = L.l.steps[L.i], st = $('.stage', L.el); $('.bar i', L.el).style.width = (L.i / L.l.steps.length * 100) + '%';
   foot(''); st.scrollTop = 0; st.innerHTML = '<div class="step"></div>'; STEP[s.t](s, st.firstChild);
@@ -107,7 +107,7 @@ const STEP = {
       r.lead = lead; run = r; if (!passed) cta('Stop', () => { run = null; AE.stop(); cnt.textContent = ''; foot(''); idle('I\'m ready'); });
     };
     $('#hear', el).onclick = () => { if (!passed) go(0); else AE.play(() => ({ bpm: s.bpm, tracks: { ...bed, ...lanes } }), light, { loops: 2, onStop: () => light(-1) }); };
-    $('#skip', el).onclick = () => { run = null; L.wrong++; nextStep(); };
+    $('#skip', el).onclick = () => { run = null; L.wrong++; Reach.skip(L.i); nextStep(); };
     idle('I\'m ready');
   },
   build(s, el) {
@@ -139,11 +139,11 @@ const STEP = {
 };
 const missionHTML = (s, id) => `<div class="opts">${s.list.map((x, i) => `<label class="check"><input type="checkbox" data-m="${i}" ${prog(me).done[id + '-real'] ? 'checked' : ''}><span>${inl(x)}</span></label>`).join('')}</div>${s.rec ? `<h3>${esc(s.rec)}</h3><div data-recbox>${recorderHTML(true)}</div>` : ''}`;
 function wireMission(el, id, cb) {
-  const b = $$('[data-m]', el); b.forEach(x => x.onchange = async () => { if (!b.every(y => y.checked) || prog(me).done[id + '-real']) return; await save(me, p => { p.done[id + '-real'] = 1; }); await earn(10, 5, id + '-real'); AE.chime(true); toast('Mission complete. +10 XP, +5 bones'); if (cb) cb(); });
+  const b = $$('[data-m]', el); b.forEach(x => x.onchange = async () => { if (!b.every(y => y.checked) || prog(me).done[id + '-real']) return; Reach.mission(id); await save(me, p => { p.done[id + '-real'] = 1; }); await earn(10, 5, id + '-real'); AE.chime(true); toast('Mission complete. +10 XP, +5 bones'); if (cb) cb(); });
   const r = $('[data-recbox]', el); if (r) wireRecorder(r, async i => { const s = Store.get('samples/' + i), l = LESSONS.find(x => x.id === id); await Store.set('samples/' + i, { ...s, name: `${l.name} take` }); toast('Saved to the Crate. +5 XP'); });
 }
 async function finish() {
-  leaveStudio(); const { l, wrong } = L, stars = wrong === 0 ? 3 : wrong <= 2 ? 2 : 1, first = !prog(me).done[l.id], xp = first ? 20 + (stars === 3 ? 10 : 0) : 10, before = streak(prog(me).days), hadToday = prog(me).days[day()];
+  leaveStudio(); const { l, wrong } = L, stars = wrong === 0 ? 3 : wrong <= 2 ? 2 : 1, first = !prog(me).done[l.id], xp = first ? 20 + (stars === 3 ? 10 : 0) : 10, before = streak(prog(me).days), hadToday = prog(me).days[day()]; Reach.finish(stars, wrong);
   await save(me, p => { p.done[l.id] = Math.max(p.done[l.id] || 0, stars); }); await earn(xp, stars === 3 ? 8 : 5, l.id);
   const now = streak(prog(me).days), nx = LESSONS[LESSONS.indexOf(l) + 1], el = L.el;
   $('.bar i', el).style.width = '100%'; $('.stage', el).innerHTML = `<div class="step"><div class="talk">${pup(stars > 1 ? DANCES[Math.random() * 3 | 0] : 'thumbs', true)}<div><h1>${stars === 3 ? 'Flawless.' : stars === 2 ? 'Nice work.' : 'You got there.'}</h1><div class="stats"><span>${I.star.repeat(stars)}</span><span>+${xp} XP</span>${first ? `<span>${I.bone}+${stars === 3 ? 8 : 5}</span>` : ''}</div><p class="lead">${!hadToday || now > before ? `${now} day streak. ` : ''}${nx && nx.steps ? `Next time: ${esc(nx.name)}.` : 'That\'s the last lesson built so far. Ask for the next one on the home screen.'}</p></div></div></div>`;

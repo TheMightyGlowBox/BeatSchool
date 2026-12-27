@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=6">
 </head>
 <body>
 <main id="app">
@@ -35,13 +35,15 @@ var stuck = function (m) { var n = document.getElementById('login-note'); if (n 
 addEventListener('error', function (e) { stuck('The studio could not start here. Update this device or try another browser. (' + (e.message || 'a file did not load') + ')'); }, true);
 setTimeout(function () { stuck('Still loading. Check the internet connection, then reload the page.'); }, 9000);
 </script>
-<script src="js/engine.js?v=5"></script>
-<script src="js/store.js?v=5"></script>
-<script src="js/lessons.js?v=5"></script>
-<script src="js/art.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
-<script src="js/studio.js?v=5"></script>
-<script src="js/player.js?v=5"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/engine.js?v=6"></script>
+<script src="js/store.js?v=6"></script>
+<script src="js/lessons.js?v=6"></script>
+<script src="js/art.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
+<script src="js/reach.js?v=6"></script>
+<script src="js/studio.js?v=6"></script>
+<script src="js/player.js?v=6"></script>
 <script>boot();
 if (!window.claude && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});</script>
 </body>

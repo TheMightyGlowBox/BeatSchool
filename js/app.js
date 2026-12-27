@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const md = s => esc(s).replaceAll('{dog}', esc(dogName())).replace(/\[\[(.+?)\]\]/g, '<kbd>$1</kbd>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n\n').map(p => `<p>${p}</p>`).join('');
 const inl = s => esc(s).replaceAll('{dog}', esc(dogName())).replace(/\[\[(.+?)\]\]/g, '<kbd>$1</kbd>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
-/* Accounts: anyone can make one. They live on this device; nothing is built in and nothing is sent anywhere. */
+/* Accounts: anyone can make one, and they live on this device. js/reach.js is the only file that sends anything out. */
 const COLORS = ['#9ACD52', '#6EA2F2', '#EE84AD', '#B094F2', '#F2AE45', '#5CC9C0', '#F08A7B', '#C9C46A'];
 const DOG = 'Bap';
 const crew = () => { const ids = [...new Set([...Store.list('profiles'), ...Store.list('progress')].map(x => x.id))].filter(id => Store.get('profiles/' + id) || Object.keys((Store.get('progress/' + id) || {}).days || {}).length); return ids.map(prof).sort((a, b) => (a.made || 0) - (b.made || 0)); };
@@ -35,7 +35,7 @@ function streak(days) {
 /* A crew day is any day when two or more producers practiced */
 const crewDays = () => { const n = {}, r = {}; crew().forEach(c => { for (const d in prog(c.id).days) n[d] = (n[d] || 0) + 1; }); for (const d in n) if (n[d] > 1) r[d] = 1; return r; };
 
-async function save(id, fn) { const p = prog(id); fn(p); await Store.set('progress/' + id, p); }
+async function save(id, fn) { const p = prog(id); fn(p); await Store.set('progress/' + id, p); Reach.changed(); }
 function earn(xp, bones, key) {
   const was = streak(prog(me).days);
   return save(me, p => { const d = day(); p.days[d] = (p.days[d] || 0) + xp; if (bones && !p.bones[key]) p.bones[key] = bones; const now = streak(p.days); if (now > was && now % 7 === 0) p.bones['streak-' + d] = 20; });
@@ -105,22 +105,23 @@ function register() {
     <label class="lbl">Name your studio dog<input type="text" id="reg-dog" maxlength="18" autocomplete="off" placeholder="${DOG}"></label>
     <div class="lbl">Your color<div class="chips" id="reg-colors">${COLORS.map((x, i) => `<button class="swatch" style="--me:${x}" data-color="${x}" aria-label="Color ${i + 1}" aria-pressed="${x === color}"></button>`).join('')}</div></div>
     <div class="lbl">Your first look<div class="chips" id="reg-looks">${LOOKS.filter(l => !l.cost).map(l => `<button class="pick" data-look="${l.id}" aria-label="${l.name}" aria-pressed="${l.id === look}">${port(l.id)}</button>`).join('')}</div></div>
-    <p class="small" id="reg-msg" role="status">No email needed. Your account, beats and recordings stay on this device.</p><button class="btn" id="reg-go">Create account</button>`);
+    <p class="small" id="reg-msg" role="status">No email needed. Your account, beats and recordings stay on this device.${Reach.on ? ' We only count totals, like how many people finish a lesson. No names.' : ''}</p><button class="btn" id="reg-go">Create account</button>`);
   c.addEventListener('click', e => { const s = e.target.closest('[data-color]'), l = e.target.closest('[data-look]'); if (s) color = s.dataset.color; if (l) look = l.dataset.look; $$('[data-color]', c).forEach(x => x.setAttribute('aria-pressed', x.dataset.color === color)); $$('[data-look]', c).forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); });
   const go = async () => {
     const name = $('#reg-name', c).value.trim(), dog = $('#reg-dog', c).value.trim();
     if (!name) { $('#reg-msg', c).textContent = 'Every producer needs a name.'; return $('#reg-name', c).focus(); }
     if (crew().some(x => x.name.toLowerCase() === name.toLowerCase())) { $('#reg-msg', c).textContent = 'That name is taken on this device. Try another.'; return $('#reg-name', c).focus(); }
-    const id = 'p' + newId(); await Store.set('profiles/' + id, { name, color, look, made: Date.now(), ...(dog ? { dog } : {}) }); closeSheet(); AE.chime(true); enter(id, true);
+    const id = 'p' + newId(); await Store.set('profiles/' + id, { name, color, look, made: Date.now(), ...(dog ? { dog } : {}) }); closeSheet(); AE.chime(true); Reach.account(); enter(id, true);
   };
   $('#reg-go', c).onclick = go; $$('input', c).forEach(i => { i.onkeydown = e => { if (e.key === 'Enter') go(); }; }); $('#reg-name', c).focus();
 }
 /* Removes a producer and everything they made from this device (and from sync, where there is any) */
 async function erase(id) {
+  if (Reach.on) await Promise.race([Reach.leave(id).catch(() => {}), new Promise(y => setTimeout(y, 3000))]);
   for (const s of Store.list('samples').filter(x => x.by === id)) { await Store.dropAudio(s.id, s.n); await Store.del('samples/' + s.id); }
   for (const col of ['beats', 'notes']) for (const x of Store.list(col).filter(y => y.by === id)) await Store.del(col + '/' + x.id);
   await Store.del('progress/' + id); await Store.del('profiles/' + id); await Store.settle();
-  ['bs-pin-', 'bs-lab-'].forEach(k => LS.set(k + id, null)); LS.set('bs-me', null); LS.set('bs-tab', null); location.reload();
+  ['bs-pin-', 'bs-lab-', 'bs-link-', 'bs-log-', 'bs-dirty-'].forEach(k => LS.set(k + id, null)); LS.set('bs-me', null); LS.set('bs-tab', null); location.reload();
 }
 function login(id) {
   const p = prof(id);
@@ -128,7 +129,7 @@ function login(id) {
   comboPad(`Hey ${p.name}`, 'Play your secret four-pad combo.', async s => { if (await hash(id, s) === prof(id).pin) { closeSheet(); enter(id); } else return 'Not quite. Try again, or another producer on this device can reset it from their Crew page.'; });
 }
 function enter(id, first) {
-  me = id; LS.set('bs-me', id); shell(tab);
+  me = id; LS.set('bs-me', id); shell(tab); Reach.enter();
   if (first && !LS.get('bs-pin-' + id)) {
     LS.set('bs-pin-' + id, '1');
     const c = sheet(`<h2>Want a secret combo?</h2><p>Pick four pads and you'll play them to log in. It keeps everyone else out of your streak.</p><div class="row"><button class="btn" id="pin-yes">Make my combo</button><button class="btn dim" data-x>Not now</button></div>`);
@@ -150,7 +151,7 @@ function shell(t) {
   document.body.style.overflow = ''; AE.stop();
   app.innerHTML = `<div class="shell" style="--me:${colorOf(me)}"><nav class="nav" aria-label="Main">${Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v[1]}${v[0]}</button>`).join('')}<button id="look"></button><button class="me" data-tab="out" aria-label="Switch producer">${port(lookOf(me))}<span>${esc(prof(me).name)}</span></button></nav><div id="view"></div></div>`;
   setLook(document.documentElement.dataset.look);
-  $('.nav').onclick = e => { if (e.target.closest('#look')) return setLook(document.documentElement.dataset.look === 'light' ? 'dark' : 'light'); const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'out') { LS.set('bs-me', null); LS.set('bs-tab', null); location.reload(); } else go(b.dataset.tab); };
+  $('.nav').onclick = e => { if (e.target.closest('#look')) return setLook(document.documentElement.dataset.look === 'light' ? 'dark' : 'light'); const b = e.target.closest('[data-tab]'); if (!b) return; if (b.dataset.tab === 'out') { Reach.bank(); LS.set('bs-me', null); LS.set('bs-tab', null); location.reload(); } else go(b.dataset.tab); };
   go(t);
 }
 function go(t) {
@@ -218,6 +219,7 @@ function viewCrew() {
   <section class="band"><div class="in stack"><div class="row" style="justify-content:space-between"><h2>${esc(dogName())}'s looks</h2><div class="stats"><span>${I.bone}${bonesOf(p)} bones to spend</span></div></div>
     <div class="gear">${LOOKS.map(g => { const own = !g.cost || p.owned[g.id], on = w === g.id; return `<button data-gear="${g.id}" aria-pressed="${on}" class="${own ? '' : 'locked'}">${port(g.id)}${g.name}<span class="price">${on ? 'On now' : own ? 'Yours' : I.bone + g.cost}</span></button>`; }).join('')}</div>
     <p class="small">Lessons pay 5 bones, a perfect one pays 8, MPC missions pay 5, and every 7 days of streak pays 20.</p></div></section>
+  ${Reach.on ? `<section class="band"><div class="in stack card"><h2>Share with your coach</h2>${Reach.linked() ? `<p>Sharing is on. The person who invited you can see your lessons, stars, XP, streak and practice time. They can't see your recordings, beats, notes or login combo.</p><div class="row"><button class="btn mini dim" id="unshare">Stop sharing</button></div>` : `<p>Got an invite code from a parent or teacher? Type it here and they can follow your progress: lessons, stars, XP, streak and practice time. Recordings, beats and notes stay on this device.</p><div class="row"><input type="text" id="join-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345" aria-label="Invite code" style="max-width:220px"><button class="btn mini" id="join">Start sharing</button></div><p class="small" id="join-msg" role="status"></p>`}</div></section>` : ''}
   <section class="band"><div class="in stack card"><h2>Settings</h2>
     <label class="lbl" style="max-width:340px">Producer name<input type="text" id="set-name" maxlength="24" value="${esc(prof(me).name)}"></label>
     <label class="lbl" style="max-width:340px">Studio dog's name<input type="text" id="set-dog" maxlength="18" value="${esc(dogName())}"></label>
@@ -231,6 +233,8 @@ function viewCrew() {
     if (buy && bonesOf(q) < g.cost) return toast(`${g.cost - bonesOf(q)} more bones and it's yours`);
     save(me, x => { if (buy) x.owned[g.id] = g.cost; x.wear = { look: g.id }; x.wearAt = Date.now(); }).then(() => { if (buy) AE.chime(true); const n = $('.nav .me .port'); if (n) n.outerHTML = port(g.id); });
   };
+  if ($('#unshare')) $('#unshare').onclick = () => ask('Stop sharing your progress?', 'Stop sharing', async () => { try { await Reach.leave(); toast('Sharing is off'); viewCrew(); } catch (e) { toast('Couldn\'t reach the server, so sharing is still on. Try again in a minute.'); } });
+  if ($('#join')) { const go = async () => { const i = $('#join-code'), b = $('#join'), m = $('#join-msg'), code = i.value.trim(); if (!code) return i.focus(); b.disabled = true; m.textContent = 'Checking…'; try { if (await Reach.join(code)) { i.blur(); AE.chime(true); toast('Linked. Your coach can see your progress now.'); return viewCrew(); } m.textContent = 'That code didn\'t work. Check the letters, or ask for a new one. Codes last 7 days and work once.'; } catch (e) { m.textContent = 'Couldn\'t reach the server. Check the internet connection and try again.'; } b.disabled = false; }; $('#join').onclick = go; $('#join-code').onkeydown = e => { if (e.key === 'Enter') go(); }; }
   $('#set-name').onchange = async e => { await setP({ name: e.target.value.trim() || prof(me).name }); $('.nav .me span').textContent = prof(me).name; };
   $('#set-free').onchange = e => setP({ free: e.target.checked }); $('#set-pin').onclick = setPin;
   $('#set-dog').onchange = async e => { await setP({ dog: e.target.value.trim() || DOG }); viewCrew(); };
@@ -251,7 +255,7 @@ async function boot() {
   setLook(LS.get('bs-look') || 'dark');
   await Store.boot(); renderLogin(); Store.connect();
   tab = LS.get('bs-tab') || 'learn';
-  const start = d => { if (d && d.drafts) Object.assign(drafts, d.drafts); const who = LS.get('bs-me'); if (crew().some(c => c.id === who)) { me = who; shell(tab); if (d && d.lesson) startLesson(d.lesson, d.step); } };
+  const start = d => { if (d && d.drafts) Object.assign(drafts, d.drafts); const who = LS.get('bs-me'); if (crew().some(c => c.id === who)) { me = who; shell(tab); Reach.enter(); if (d && d.lesson) startLesson(d.lesson, d.step); } };
   const hot = window.claude && claude.hot;
   if (hot) { hot.snapshot && hot.snapshot(() => ({ drafts, lesson: typeof L !== 'undefined' && L ? L.l.id : null, step: typeof L !== 'undefined' && L ? L.i : 0 })); hot.ready ? hot.ready(start) : start(hot.data || {}); } else start({});
 }
