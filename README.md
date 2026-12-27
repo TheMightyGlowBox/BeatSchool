@@ -11,7 +11,7 @@ Anyone can make a producer account with a nickname. No email or password. Accoun
 If `js/config.js` is filled in, two things are sent. If it's empty, nothing is.
 
 - **Anonymous totals.** Counts such as "lesson 3 was finished", with a date. No names, IDs or device details are stored. The database's host sees network addresses while handling requests, like any web host.
-- **Progress sharing, by invite only.** A learner who types an invite code shares lessons, stars, XP, streak, mistakes per lesson and practice time with the person who invited them. Never recordings, beats, notes or login combos. The app says so on screen, and **Stop sharing** ends it.
+- **Progress sharing, by invite only.** A learner who types an invite code shares lessons, stars, XP, streak, mistakes per lesson and practice time with the person who invited them. Never recordings, beats, notes or login combos. The app says so on screen, and **Stop sharing** ends it. If the learner turns on streak reminders, the device's notification address, time zone and chosen hour are stored too, until they turn them off or stop sharing.
 
 `js/reach.js` is the only file in the app that sends anything.
 
@@ -31,6 +31,10 @@ Open the site in **Safari**, tap Share, then **Add to Home Screen**. Always open
 ## Host your own
 
 Put these files on any `https` web host, or turn on GitHub Pages for `main` and `/ (root)`. To try it locally, run `python3 -m http.server 8080` and open http://localhost:8080.
+
+### Streak reminders (optional)
+
+Deploy `server/remind.ts` as an Edge Function named `remind`, with JWT verification off, then run `server/reminders.sql`. Change the project address and key in both files to your own. Linked learners can then turn on reminders under **Crew**. They get at most one a day, only if they haven't practiced, and reminders pause after 5 days away.
 
 ## Adding lessons
 

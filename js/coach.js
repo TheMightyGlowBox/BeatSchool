@@ -34,7 +34,7 @@ function signIn(msg = '') {
   };
 }
 async function load() {
-  try { data = await rpc('bs_dashboard'); draw(); }
+  try { data = await rpc('bs_dashboard'); data.rem = await rpc('bs_reminders').catch(() => null); draw(); }
   catch (e) {
     if (e.message === 'auth' || e.status === 401) { keep(null); return signIn('Please sign in again.'); }
     if (e.status === 403) { keep(null); return signIn('That account isn\'t the owner of this site.'); }
@@ -60,7 +60,7 @@ function learner(p) {
   const invite = code ? `<div><p>On their iPad: open Beat School, go to <b>Crew</b>, scroll to <b>Share with your coach</b> and type this. It works once, for 7 days.</p><p class="code">${code}</p></div>` : '';
   const btns = `<div class="row"><button class="btn mini dim" data-code="${p.id}">${p.joined ? 'New code for a new device' : 'Get a new code'}</button><button class="btn mini dim" data-gone="${p.id}">Remove</button></div>`;
   if (!p.joined) return `<section class="box"><h2>${esc(p.name)}</h2>${invite || `<p>${p.waiting ? 'Waiting for the invite code to be used.' : 'The invite code ran out.'}</p>`}${btns}</section>`;
-  return `<section class="box"><div class="top"><h2>${esc(p.name)}</h2><span class="small"><i class="dotl ${p.linked ? 'on' : ''}"></i>${p.linked ? `Last heard from ${ago(p.seen)}` : `Sharing was turned off${p.stopped ? ' ' + ago(p.stopped) : ''}`}</span></div>${invite}
+  return `<section class="box"><div class="top"><h2>${esc(p.name)}</h2><span class="small"><i class="dotl ${p.linked ? 'on' : ''}"></i>${p.linked ? `Last heard from ${ago(p.seen)}` : `Sharing was turned off${p.stopped ? ' ' + ago(p.stopped) : ''}`}</span></div>${data.rem && p.linked ? `<p class="small">Streak reminders: ${data.rem[p.id] ? `on, at ${data.rem[p.id].hour % 12 || 12} ${data.rem[p.id].hour < 12 ? 'AM' : 'PM'}${data.rem[p.id].sent ? `. Last one sent ${ago(data.rem[p.id].sent)}` : ''}${data.rem[p.id].status && data.rem[p.id].status > 299 ? '. The last one failed to send' : ''}` : 'off. They can turn them on under Crew in the app'}.</p>` : ''}${invite}
     <div class="nums"><div><b>${streak(days)}</b>day streak</div><div><b>${n} of ${BUILT.length}</b>lessons done</div><div><b>${mins(wk)}</b>this week</div><div><b>${BUILT.filter(l => done[l.id + '-real']).length}</b>MPC missions</div><div><b>${sum(days)}</b>XP in total</div></div>
     <div class="cols"><div><h3>Minutes practiced, last 14 days</h3><div class="bars" role="img" aria-label="${last.filter(d => t[d]).map(d => `${d}: ${mins(+t[d])}`).join(', ') || 'No practice in the last 14 days'}">${last.map(d => { const m = Math.round((+t[d] || 0) / 60); return `<div class="${m ? '' : 'none'}"><span>${m ? `<em>${m}</em>` : ''}<i style="height:${Math.round((+t[d] || 0) / top * 84)}%"></i></span>${+d.slice(8)}</div>`; }).join('')}</div>
       <h3>Where it gets tricky</h3>${hard.length ? `<ul class="act">${hard.map(([k]) => { const [l, i] = k.split(':'); return `<li><b>${esc(lname(l))}</b>: ${stepName(l, i)}</li>`; }).join('')}</ul>` : '<p class="small">Nothing stands out yet.</p>'}</div>

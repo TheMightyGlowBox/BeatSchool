@@ -121,7 +121,7 @@ async function erase(id) {
   for (const s of Store.list('samples').filter(x => x.by === id)) { await Store.dropAudio(s.id, s.n); await Store.del('samples/' + s.id); }
   for (const col of ['beats', 'notes']) for (const x of Store.list(col).filter(y => y.by === id)) await Store.del(col + '/' + x.id);
   await Store.del('progress/' + id); await Store.del('profiles/' + id); await Store.settle();
-  ['bs-pin-', 'bs-lab-', 'bs-link-', 'bs-log-', 'bs-dirty-'].forEach(k => LS.set(k + id, null)); LS.set('bs-me', null); LS.set('bs-tab', null); location.reload();
+  ['bs-pin-', 'bs-lab-', 'bs-link-', 'bs-log-', 'bs-dirty-', 'bs-remind-'].forEach(k => LS.set(k + id, null)); LS.set('bs-me', null); LS.set('bs-tab', null); location.reload();
 }
 function login(id) {
   const p = prof(id);
@@ -220,6 +220,7 @@ function viewCrew() {
     <div class="gear">${LOOKS.map(g => { const own = !g.cost || p.owned[g.id], on = w === g.id; return `<button data-gear="${g.id}" aria-pressed="${on}" class="${own ? '' : 'locked'}">${port(g.id)}${g.name}<span class="price">${on ? 'On now' : own ? 'Yours' : I.bone + g.cost}</span></button>`; }).join('')}</div>
     <p class="small">Lessons pay 5 bones, a perfect one pays 8, MPC missions pay 5, and every 7 days of streak pays 20.</p></div></section>
   ${Reach.on ? `<section class="band"><div class="in stack card"><h2>Share with your coach</h2>${Reach.linked() ? `<p>Sharing is on. The person who invited you can see your lessons, stars, XP, streak and practice time. They can't see your recordings, beats, notes or login combo.</p><div class="row"><button class="btn mini dim" id="unshare">Stop sharing</button></div>` : `<p>Got an invite code from a parent or teacher? Type it here and they can follow your progress: lessons, stars, XP, streak and practice time. Recordings, beats and notes stay on this device.</p><div class="row"><input type="text" id="join-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345" aria-label="Invite code" style="max-width:220px"><button class="btn mini" id="join">Start sharing</button></div><p class="small" id="join-msg" role="status"></p>`}</div></section>` : ''}
+  ${Reach.linked() ? '<section class="band"><div class="in stack card" id="remind"></div></section>' : ''}
   <section class="band"><div class="in stack card"><h2>Settings</h2>
     <label class="lbl" style="max-width:340px">Producer name<input type="text" id="set-name" maxlength="24" value="${esc(prof(me).name)}"></label>
     <label class="lbl" style="max-width:340px">Studio dog's name<input type="text" id="set-dog" maxlength="18" value="${esc(dogName())}"></label>
@@ -233,6 +234,7 @@ function viewCrew() {
     if (buy && bonesOf(q) < g.cost) return toast(`${g.cost - bonesOf(q)} more bones and it's yours`);
     save(me, x => { if (buy) x.owned[g.id] = g.cost; x.wear = { look: g.id }; x.wearAt = Date.now(); }).then(() => { if (buy) AE.chime(true); const n = $('.nav .me .port'); if (n) n.outerHTML = port(g.id); });
   };
+  if ($('#remind')) drawRemind();
   if ($('#unshare')) $('#unshare').onclick = () => ask('Stop sharing your progress?', 'Stop sharing', async () => { try { await Reach.leave(); toast('Sharing is off'); viewCrew(); } catch (e) { toast('Couldn\'t reach the server, so sharing is still on. Try again in a minute.'); } });
   if ($('#join')) { const go = async () => { const i = $('#join-code'), b = $('#join'), m = $('#join-msg'), code = i.value.trim(); if (!code) return i.focus(); b.disabled = true; m.textContent = 'Checking…'; try { if (await Reach.join(code)) { i.blur(); AE.chime(true); toast('Linked. Your coach can see your progress now.'); return viewCrew(); } m.textContent = 'That code didn\'t work. Check the letters, or ask for a new one. Codes last 7 days and work once.'; } catch (e) { m.textContent = 'Couldn\'t reach the server. Check the internet connection and try again.'; } b.disabled = false; }; $('#join').onclick = go; $('#join-code').onkeydown = e => { if (e.key === 'Enter') go(); }; }
   $('#set-name').onchange = async e => { await setP({ name: e.target.value.trim() || prof(me).name }); $('.nav .me span').textContent = prof(me).name; };
@@ -243,6 +245,22 @@ function viewCrew() {
   $('#bk').onclick = async () => saveFile('beat-school-backup.json', new Blob([await Store.backup()], { type: 'application/json' }));
   $('#rs').onchange = async e => { try { await Store.restore(await e.target.files[0].text()); toast('Backup loaded'); shell('crew'); } catch (x) { toast('That file isn\'t a Beat School backup.'); } };
   refresh = viewCrew;
+}
+/* Streak reminders */
+const clock = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+function drawRemind(msg = '') {
+  const el = $('#remind'), R = Reach.remind, h = R.hour(); if (!el) return;
+  if (!R.can) { el.innerHTML = '<h2>Streak reminders</h2><p>To get reminders on an iPad or iPhone, open Beat School from its Home Screen icon. It needs version 16.4 or newer.</p>'; return; }
+  el.innerHTML = `<h2>Streak reminders</h2><p>${h ? `On. If you haven't practiced by ${clock(h)}, the studio dog sends one reminder.` : 'Want a nudge on days you forget? You get one reminder at most, and none on days you already practiced.'}</p>
+    <div class="row"><label class="lbl">Remind me at<select id="rm-hour">${[15, 16, 17, 18, 19, 20].map(x => `<option value="${x}" ${x === (h || 18) ? 'selected' : ''}>${clock(x)}</option>`).join('')}</select></label></div>
+    <div class="row">${h ? '<button class="btn mini" id="rm-test">Send a test</button><button class="btn mini dim" id="rm-off">Turn off reminders</button>' : '<button class="btn mini" id="rm-on">Turn on reminders</button>'}</div><p class="small" id="rm-msg" role="status">${esc(msg)}</p>`;
+  const say = t => { const m = $('#rm-msg'); if (m) m.textContent = t; }, fail = 'Couldn\'t reach the server. Check the internet connection and try again.'; let ready = false; R.ready().then(x => { ready = x; }).catch(() => {});
+  const on = async () => { const hour = +$('#rm-hour').value; if (!ready) return say('Reminders aren\'t ready on the server yet. Try again in a minute.'); say('Turning on…'); try { const r = await R.on(hour); if (r === 'denied') return say('Notifications are blocked for Beat School. Turn them on in Settings, Notifications, Beat School.'); AE.chime(true); drawRemind(`Set for ${clock(hour)}. Try a test to make sure it reaches you.`); } catch (e) { say('That didn\'t work. Close the app, open it again and try once more.'); } };
+  if ($('#rm-on')) $('#rm-on').onclick = on; else {
+    $('#rm-hour').onchange = on;
+    $('#rm-off').onclick = async () => { try { await R.off(); drawRemind('Reminders are off.'); } catch (e) { say(fail); } };
+    $('#rm-test').onclick = async () => { say('Sending…'); try { say(await R.test() === 'ok' ? 'On its way. Leave the app and it should show up within a minute.' : 'One was just sent. Wait a little and try again.'); } catch (e) { say(fail); } };
+  }
 }
 async function saveFile(filename, data) {
   if (window.claude && claude.use) {
